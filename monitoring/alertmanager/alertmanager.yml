@@ -1,0 +1,24 @@
+global:
+  resolve_timeout: 5m
+
+route:
+  group_by: ["alertname", "severity"]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 1h
+  receiver: "meetspace-webhook"
+
+receivers:
+  # Replace URL with your Discord/Slack webhook proxy or webhook.site URL for live demo!
+  - name: "meetspace-webhook"
+    webhook_configs:
+      - url: "http://webhook-receiver:5001/alert"
+        send_resolved: true
+        # Alternative email receiver (uncomment and configure SMTP credentials):
+        # email_configs:
+        #   - to: "devopssec-team@example.com"
+        #     from: "alertmanager@meetspace.local"
+        #     smarthost: "smtp.gmail.com:587"
+        #     auth_username: "YOUR_EMAIL"
+        #     auth_password: "YOUR_APP_PASSWORD"
+        #     send_resolved: true

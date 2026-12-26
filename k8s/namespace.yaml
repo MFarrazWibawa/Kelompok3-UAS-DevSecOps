@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: meetspace
+  labels:
+    app.kubernetes.io/part-of: meetspace-booking
+    environment: production

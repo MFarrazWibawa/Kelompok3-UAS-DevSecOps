@@ -1,0 +1,8 @@
+# Environment-specific variables: STAGING
+deploy_env: staging
+app_port: 8080
+app_version: "1.0.0"
+db_name: meetspace_staging_db
+node_env: production
+log_level: debug
+cors_origin: "http://staging.meetspace.local:8080"

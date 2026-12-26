@@ -1,0 +1,26 @@
+# =============================================================================
+# Filebeat Autodiscover Configuration (Docker Containers)
+# Elastic official hints-based autodiscover:
+# Ships logs from running containers that carry label:
+#   co.elastic.logs/enabled: "true"
+# =============================================================================
+
+filebeat.autodiscover:
+  providers:
+    - type: docker
+      hints.enabled: true
+      hints.default_config:
+        enabled: false
+      labels.dedot: true
+
+processors:
+  - add_docker_metadata:
+      host: "unix:///var/run/docker.sock"
+      labels.dedot: true
+  - add_host_metadata: ~
+
+output.logstash:
+  hosts: ["logstash:5044"]
+
+logging.level: info
+logging.to_files: false

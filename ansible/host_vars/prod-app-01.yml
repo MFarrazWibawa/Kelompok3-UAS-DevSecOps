@@ -1,0 +1,7 @@
+# Host-specific overrides for prod-app-01
+server_hostname: prod.meetspace.local
+app_port: 80
+app_version: "1.0.0"
+db_name: meetspace_prod_db
+deploy_env: production
+max_memory_limit: "1024m"

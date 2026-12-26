@@ -1,0 +1,7 @@
+# Host-specific overrides for staging-app-01
+server_hostname: staging.meetspace.local
+app_port: 8080
+app_version: "1.0.0"
+db_name: meetspace_staging_db
+deploy_env: staging
+max_memory_limit: "512m"

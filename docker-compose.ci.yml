@@ -1,0 +1,61 @@
+# =============================================================================
+# MeetSpace - Optional Local CI/SAST Helper Stack (Jenkins + SonarQube)
+# Run: docker compose -f docker-compose.ci.yml up -d
+# =============================================================================
+
+services:
+  jenkins:
+    image: jenkins/jenkins:lts-jdk17
+    container_name: meetspace-jenkins
+    restart: unless-stopped
+    user: root
+    ports:
+      - "8081:8080"
+      - "50000:50000"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - ci-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/login >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+
+  sonarqube:
+    image: sonarqube:community
+    container_name: meetspace-sonarqube
+    restart: unless-stopped
+    ports:
+      - "9001:9000"
+    environment:
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+    volumes:
+      - sonarqube_data:/opt/sonarqube/data
+      - sonarqube_extensions:/opt/sonarqube/extensions
+      - sonarqube_logs:/opt/sonarqube/logs
+    networks:
+      - ci-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/api/system/status | grep -q UP || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+
+networks:
+  ci-net:
+    name: meetspace-ci-net
+    driver: bridge
+
+volumes:
+  jenkins_home:
+    name: meetspace_jenkins_home
+  sonarqube_data:
+    name: meetspace_sonarqube_data
+  sonarqube_extensions:
+    name: meetspace_sonarqube_extensions
+  sonarqube_logs:
+    name: meetspace_sonarqube_logs

@@ -1,0 +1,8 @@
+# Shared non-sensitive configuration for MeetSpace deployments
+app_name: meetspace-app
+app_image: meetspace-app
+app_dir: /opt/meetspace
+docker_network: meetspace-net
+db_user: meetspace
+healthcheck_retries: 3
+healthcheck_delay: 30

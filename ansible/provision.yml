@@ -1,0 +1,96 @@
+---
+# =============================================================================
+# Playbook 1: Provision Target Server (Idempotent)
+# Installs Docker Engine, Compose plugin, Python dependencies, and Jenkins agent prereqs
+# Usage: ansible-playbook provision.yml -i inventory/staging/hosts.ini
+# =============================================================================
+- name: Provision MeetSpace server dependencies
+  hosts: all
+  become: true
+
+  vars:
+    docker_packages:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-compose-plugin
+    base_packages:
+      - ca-certificates
+      - curl
+      - gnupg
+      - lsb-release
+      - python3
+      - python3-pip
+      - git
+      - openjdk-17-jre-headless
+
+  tasks:
+    - name: Update apt package cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install base system packages and Jenkins agent runtime (Java 17 + Python)
+      ansible.builtin.apt:
+        name: "{{ base_packages }}"
+        state: present
+
+    - name: Ensure apt keyrings directory exists
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: "0755"
+
+    - name: Download Docker GPG key (idempotent)
+      ansible.builtin.get_url:
+        url: https://download.docker.com/linux/ubuntu/gpg
+        dest: /etc/apt/keyrings/docker.asc
+        mode: "0644"
+
+    - name: Add Docker apt repository
+      ansible.builtin.apt_repository:
+        repo: "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu {{ ansible_distribution_release }} stable"
+        filename: docker
+        state: present
+
+    - name: Install Docker Engine and Docker Compose plugin
+      ansible.builtin.apt:
+        name: "{{ docker_packages }}"
+        state: present
+        update_cache: true
+
+    - name: Ensure Docker service is started and enabled on boot
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Add target user to docker group
+      ansible.builtin.user:
+        name: "{{ ansible_user | default('ubuntu') }}"
+        groups: docker
+        append: true
+
+    - name: Install Python Docker SDK for Ansible docker modules
+      ansible.builtin.pip:
+        name:
+          - docker>=7.0.0
+        state: present
+        break_system_packages: true
+
+    - name: Create MeetSpace application directory structure
+      ansible.builtin.file:
+        path: "{{ app_dir }}"
+        state: directory
+        owner: "{{ ansible_user | default('ubuntu') }}"
+        group: docker
+        mode: "0755"
+
+    - name: Verify Docker version
+      ansible.builtin.command: docker --version
+      register: docker_ver
+      changed_when: false
+
+    - name: Print provisioned Docker version
+      ansible.builtin.debug:
+        msg: "Docker ready on {{ inventory_hostname }}: {{ docker_ver.stdout }}"

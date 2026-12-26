@@ -1,0 +1,72 @@
+---
+# =============================================================================
+# Playbook 2: Deploy MeetSpace Application Stack (Idempotent + Graceful Restart)
+# Usage:
+#   ansible-playbook deploy.yml -i inventory/staging/hosts.ini \
+#     --vault-password-file .vault_pass -e "app_version=1.0.0"
+# =============================================================================
+- name: Deploy MeetSpace Docker Stack
+  hosts: all
+  become: true
+
+  vars_files:
+    - "group_vars/all.yml"
+    - "group_vars/{{ deploy_env }}.yml"
+    - "group_vars/all/vault.yml"
+
+  tasks:
+    - name: Ensure application directory exists
+      ansible.builtin.file:
+        path: "{{ app_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Synchronize docker-compose, nginx, and monitoring configs
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "{{ app_dir }}/{{ item.dest }}"
+        mode: "0644"
+      loop:
+        - { src: "../docker-compose.yml", dest: "docker-compose.yml" }
+        - { src: "../nginx", dest: "" }
+        - { src: "../monitoring", dest: "" }
+
+    - name: Render environment file securely from Ansible Vault variables
+      ansible.builtin.template:
+        src: templates/env.j2
+        dest: "{{ app_dir }}/.env"
+        mode: "0600"
+      no_log: true
+
+    - name: Pull latest application image if registry image is configured
+      ansible.builtin.command: "docker compose -f {{ app_dir }}/docker-compose.yml pull app"
+      register: pull_result
+      changed_when: "'Downloaded newer image' in pull_result.stdout or 'Pulled' in pull_result.stdout"
+      failed_when: false
+
+    - name: Gracefully stop existing app container before switching version
+      ansible.builtin.command: "docker compose -f {{ app_dir }}/docker-compose.yml stop -t 15 app"
+      register: stop_result
+      changed_when: "'Stopping' in stop_result.stderr or 'Stopped' in stop_result.stderr"
+      failed_when: false
+
+    - name: Start MeetSpace stack with target version {{ app_version }}
+      ansible.builtin.command: "docker compose -f {{ app_dir }}/docker-compose.yml up -d --remove-orphans"
+      environment:
+        APP_VERSION: "{{ app_version }}"
+        APP_PORT: "{{ app_port }}"
+      register: up_result
+      changed_when: "'Started' in up_result.stderr or 'Recreated' in up_result.stderr or 'Created' in up_result.stderr"
+
+    - name: Wait for application /health endpoint to return HTTP 200
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ app_port }}/health"
+        status_code: 200
+      register: health_check
+      retries: "{{ healthcheck_retries }}"
+      delay: "{{ healthcheck_delay }}"
+      until: health_check.status == 200
+
+    - name: Display deployment summary
+      ansible.builtin.debug:
+        msg: "Environment={{ deploy_env }} | Version={{ app_version }} | Port={{ app_port }} | Health={{ health_check.status }}"

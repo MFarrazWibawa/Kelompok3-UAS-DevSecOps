@@ -1,0 +1,9 @@
+# TEMPLATE ONLY — Copy to vault.yml and encrypt with Ansible Vault!
+#   cp vault.yml.example vault.yml
+#   ansible-vault encrypt vault.yml
+# DILARANG menyimpan nilai asli plaintext di Git repository.
+
+vault_db_password: "REPLACE_AND_ENCRYPT_WITH_ANSIBLE_VAULT"
+vault_jwt_secret: "REPLACE_WITH_32_CHAR_RANDOM_SECRET_AND_ENCRYPT"
+vault_grafana_password: "REPLACE_AND_ENCRYPT_WITH_ANSIBLE_VAULT"
+vault_discord_webhook_url: "https://discord.com/api/webhooks/REPLACE_ME"

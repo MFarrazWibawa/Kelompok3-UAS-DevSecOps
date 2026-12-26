@@ -1,0 +1,103 @@
+# =============================================================================
+# MeetSpace - ELK Stack Overlay (Elasticsearch, Logstash, Kibana, Filebeat)
+# Run together with core stack:
+#   docker compose -f docker-compose.yml -f docker-compose.elk.yml up -d
+# =============================================================================
+
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    container_name: meetspace-elasticsearch
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      xpack.security.enrollment.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+    networks:
+      - meetspace-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9200/_cluster/health | grep -Eq 'green|yellow' || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+      start_period: 40s
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.15.3
+    container_name: meetspace-logstash
+    restart: unless-stopped
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      LS_JAVA_OPTS: "-Xms256m -Xmx512m"
+    ports:
+      - "5044:5044"
+      - "9600:9600"
+    volumes:
+      - ./elk/logstash/config/logstash.yml:/usr/share/logstash/config/logstash.yml:ro
+      - ./elk/logstash/pipeline/logstash.conf:/usr/share/logstash/pipeline/logstash.conf:ro
+    networks:
+      - meetspace-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9600/_node/stats >/dev/null 2>&1 || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+      start_period: 45s
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.15.3
+    container_name: meetspace-kibana
+    restart: unless-stopped
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      SERVER_HOST: "0.0.0.0"
+      XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY: ${KIBANA_ENC_KEY:-meetspace-local-dev-encryption-key-32c}
+    ports:
+      - "5601:5601"
+    networks:
+      - meetspace-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:5601/api/status | grep -q 'available' || exit 1"]
+      interval: 25s
+      timeout: 10s
+      retries: 12
+      start_period: 60s
+
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:8.15.3
+    container_name: meetspace-filebeat
+    restart: unless-stopped
+    user: root
+    depends_on:
+      logstash:
+        condition: service_healthy
+    command: ["filebeat", "-e", "-strict.perms=false"]
+    volumes:
+      - ./elk/filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - filebeat_data:/usr/share/filebeat/data
+    networks:
+      - meetspace-net
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f filebeat >/dev/null 2>&1 || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  es_data:
+    name: meetspace_es_data
+  filebeat_data:
+    name: meetspace_filebeat_data
