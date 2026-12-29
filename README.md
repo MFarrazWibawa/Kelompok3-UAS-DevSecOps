@@ -112,3 +112,16 @@ Push ke `develop` atau buat Pull Request ke `main`. Webhook GitHub akan memanggi
 
 - [Arsitektur](docs/architecture.md)
 - [Panduan pengujian](docs/panduan-pengujian-dan-laporan.md)
+
+## Anggota Kelompok 3
+
+| Nama | Tim | Komponen |
+|---|---|---|
+| Muhammad Farraz Wibawa | Develop lead | Jenkins CI |
+| Refaldi Rahman | Develop lead | GitFlow, CD dan rollback |
+| Rafan Asfa | Develop lead | Ansible |
+| Nayla Aulia Nafisha| Scanning | SonarQube dan scan keamanan |
+| Madu Agnia Syahdu | Monitoring | Prometheus dan Grafana |
+| Dhanendra Putra Keywa | Monitoring | ELK dan Filebeat |
+| Elsa Nurmaulida | Laporan | Dockerfile |
+| Hani Septiani| Laporan | Docker Compose |
