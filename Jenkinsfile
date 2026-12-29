@@ -16,7 +16,7 @@ pipeline {
   environment {
     APP_NAME         = 'meetspace-app'
     IMAGE_TAG        = "${env.BUILD_NUMBER}"
-    PREVIOUS_TAG     = "${env.LAST_SUCCESS_TAG ?: '1.0.0'}"
+    PREVIOUS_TAG     = "${currentBuild.previousSuccessfulBuild?.number ?: '1.0.0'}"
     STAGING_HEALTH   = 'http://staging.meetspace.local:8080/health'
     PROD_HEALTH      = 'http://prod.meetspace.local:80/health'
     SONAR_SERVER     = 'SonarQube'
@@ -291,7 +291,7 @@ pipeline {
           } catch (err) {
             env.DEPLOY_FAILED = 'true'
             echo "Production deploy/health check failed: ${err.message}. Memicu stage Rollback..."
-            error "Production deployment gagal, memicu rollback otomatis."
+            catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') { error "Production deployment gagal, memicu rollback otomatis." }
           }
         }
       }
