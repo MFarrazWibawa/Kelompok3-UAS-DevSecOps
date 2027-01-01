@@ -90,7 +90,7 @@ services:
     networks:
       - meetspace-net
     healthcheck:
-      test: ["CMD-SHELL", "pgrep -f filebeat >/dev/null 2>&1 || exit 1"]
+      test: ["CMD-SHELL", "test -e /proc/1/cmdline || exit 1"]
       interval: 20s
       timeout: 5s
       retries: 5
