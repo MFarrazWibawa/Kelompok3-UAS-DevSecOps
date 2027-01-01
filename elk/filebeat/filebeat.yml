@@ -5,13 +5,11 @@
 #   co.elastic.logs/enabled: "true"
 # =============================================================================
 
-filebeat.autodiscover:
-  providers:
-    - type: docker
-      hints.enabled: true
-      hints.default_config:
-        enabled: false
-      labels.dedot: true
+filebeat.inputs:
+  - type: container
+    enabled: true
+    paths:
+      - '/var/lib/docker/containers/*/*.log'
 
 processors:
   - add_docker_metadata:
