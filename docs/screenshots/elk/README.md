@@ -12,3 +12,5 @@ Menampilkan visualisasi dashboard 5-panel di Kibana untuk memantau volume log, d
 
 ## 4. Kibana Metrics & Log Breakdown (`kibana 4`)
 Menunjukkan detail analisis tren log per waktu serta filter spesifik berdasarkan layanan/container, sehingga memudahkan proses *troubleshooting* saat terjadi kendala.
+## 5. Kibana Alerting (`kibana 5`)
+Menampilkan konfigurasi atau bukti notifikasi *alert* pada Kibana yang berfungsi untuk mendeteksi anomali atau lonjakan log error secara otomatis sesuai aturan pemantauan DevSecOps.
