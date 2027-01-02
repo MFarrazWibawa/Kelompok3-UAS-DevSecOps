@@ -43,6 +43,27 @@ pipeline {
     }
 
     // -------------------------------------------------------------------------
+    // Stage 1b: Secret Scanning (GitLeaks)
+    // -------------------------------------------------------------------------
+    stage('1b. Secret Scan (GitLeaks)') {
+      steps {
+        sh '''
+          set -e
+          if command -v gitleaks >/dev/null 2>&1; then
+            gitleaks detect --source . --config .gitleaks.toml --no-git --verbose
+          else
+            docker run --rm -v "$(pwd):/repo" zricethezav/gitleaks:v8.21.2 \
+              detect --source /repo --config /repo/.gitleaks.toml --no-git --verbose
+          fi
+        '''
+      }
+      post {
+        failure {
+          echo 'STAGE FAILED [1b. GitLeaks]: Terdeteksi secret atau kredensial bocor di repository.'
+        }
+      }
+    }
+    // -------------------------------------------------------------------------
     // Stage 2: Build (Install dependencies & compile frontend/backend)
     // -------------------------------------------------------------------------
     stage('2. Build') {

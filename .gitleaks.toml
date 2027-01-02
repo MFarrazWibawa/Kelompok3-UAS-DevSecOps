@@ -1,0 +1,14 @@
+title = "MeetSpace GitLeaks Config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore example files and demo documentation"
+paths = [
+  '''\.env\.example$''',
+  '''k8s/secret\.example\.yaml$''',
+  '''ansible/group_vars/all/vault\.yml\.example$''',
+  '''docs/panduan-pengujian-dan-laporan\.md$''',
+  '''README\.md$'''
+]
