@@ -458,9 +458,12 @@ pipeline {
 }
 
 def sendNotification(String status, String message) {
-  sh """
-    curl -s -X POST -H 'Content-Type: application/json' \
-      -d '{"content": "[${status}] ${message}"}' \
-      "\${NOTIFY_WEBHOOK}" || echo "Notification skipped or webhook unreachable"
-  """
+  withEnv(["NOTIFY_STATUS=${status}", "NOTIFY_MSG=${message}"]) {
+    sh '''
+      PAYLOAD=$(python3 -c 'import json, os; print(json.dumps({"content": "[" + os.environ["NOTIFY_STATUS"] + "] " + os.environ["NOTIFY_MSG"]}))')
+      curl -s -X POST -H 'Content-Type: application/json' \
+        -d "$PAYLOAD" \
+        "${NOTIFY_WEBHOOK}" || echo "Notification skipped or webhook unreachable"
+    '''
+  }
 }

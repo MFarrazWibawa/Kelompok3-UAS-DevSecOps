@@ -5,7 +5,10 @@
 
 services:
   jenkins:
-    image: jenkins/jenkins:lts-jdk17
+    build:
+      context: ./jenkins
+      dockerfile: Dockerfile
+    image: meetspace-jenkins:lts
     container_name: meetspace-jenkins
     restart: unless-stopped
     user: root
