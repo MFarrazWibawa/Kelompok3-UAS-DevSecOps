@@ -151,6 +151,49 @@ pipeline {
     }
 
     // -------------------------------------------------------------------------
+    // Stage 4b: IaC & Dockerfile Security Scan (Checkov)
+    // -------------------------------------------------------------------------
+    stage('4b. IaC Scan (Checkov)') {
+      steps {
+        sh '''
+          set -e
+          if command -v checkov >/dev/null 2>&1; then
+            checkov -f Dockerfile -f docker-compose.yml -d k8s/ --quiet --compact
+          else
+            docker run --rm -v "$(pwd):/src" bridgecrew/checkov:latest \
+              -f /src/Dockerfile -f /src/docker-compose.yml -d /src/k8s/ --quiet --compact
+          fi
+        '''
+      }
+      post {
+        failure {
+          echo 'STAGE FAILED [4b. Checkov]: Ditemukan pelanggaran konfigurasi keamanan IaC/Dockerfile.'
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Stage 4c: Policy as Code Check (OPA / Conftest)
+    // -------------------------------------------------------------------------
+    stage('4c. Policy Check (OPA)') {
+      steps {
+        sh '''
+          set -e
+          if command -v conftest >/dev/null 2>&1; then
+            conftest test Dockerfile -p policy/
+          else
+            docker run --rm -v "$(pwd):/project" openpolicyagent/conftest:latest \
+              test /project/Dockerfile -p /project/policy/
+          fi
+        '''
+      }
+      post {
+        failure {
+          echo 'STAGE FAILED [4c. OPA]: Dockerfile tidak memenuhi aturan di policy/dockerfile.rego.'
+        }
+      }
+    }
+    // -------------------------------------------------------------------------
     // Stage 5: Archive Build Artifact & Reports
     // -------------------------------------------------------------------------
     stage('5. Archive Artifact') {
