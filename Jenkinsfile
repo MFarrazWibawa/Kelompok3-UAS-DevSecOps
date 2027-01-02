@@ -241,6 +241,27 @@ pipeline {
     }
 
     // -------------------------------------------------------------------------
+    // Stage 6b: Container Image Vulnerability Scan (Trivy)
+    // -------------------------------------------------------------------------
+    stage('6b. Container Scan (Trivy)') {
+      steps {
+        sh '''
+          set -e
+          if command -v trivy >/dev/null 2>&1; then
+            trivy image --exit-code 1 --severity HIGH,CRITICAL --no-progress ${APP_NAME}:${IMAGE_TAG}
+          else
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              aquasec/trivy:0.57.1 image --exit-code 1 --severity HIGH,CRITICAL --no-progress ${APP_NAME}:${IMAGE_TAG}
+          fi
+        '''
+      }
+      post {
+        failure {
+          echo 'STAGE FAILED [6b. Trivy]: Ditemukan kerentanan HIGH/CRITICAL pada image Docker.'
+        }
+      }
+    }
+    // -------------------------------------------------------------------------
     // Stage 7: Deploy Staging via Ansible
     // -------------------------------------------------------------------------
     stage('7. Deploy Staging') {
@@ -293,6 +314,27 @@ pipeline {
       }
     }
 
+    // -------------------------------------------------------------------------
+    // Stage 8b: Dynamic Application Security Testing (OWASP ZAP Baseline)
+    // -------------------------------------------------------------------------
+    stage('8b. DAST Scan (OWASP ZAP)') {
+      steps {
+        sh '''
+          set -e
+          mkdir -p ${ARTIFACT_DIR}
+          STAGING_BASE=$(echo "${STAGING_HEALTH}" | sed 's|/health$||')
+          docker run --rm --network host -v "$(pwd)/${ARTIFACT_DIR}:/zap/wrk/:rw" \
+            ghcr.io/zaproxy/zaproxy:stable zap-baseline.py \
+            -t "${STAGING_BASE}" -r zap-report.html -I
+        '''
+        archiveArtifacts artifacts: "${ARTIFACT_DIR}/zap-report.html", allowEmptyArchive: true
+      }
+      post {
+        failure {
+          echo 'STAGE FAILED [8b. OWASP ZAP]: Pemindaian DAST terhadap staging gagal.'
+        }
+      }
+    }
     // -------------------------------------------------------------------------
     // Stage 9: Manual Production Approval Gate
     // -------------------------------------------------------------------------
