@@ -43,6 +43,27 @@ pipeline {
     }
 
     // -------------------------------------------------------------------------
+    // Stage 1b: Secret Scanning (GitLeaks)
+    // -------------------------------------------------------------------------
+    stage('1b. Secret Scan (GitLeaks)') {
+      steps {
+        sh '''
+          set -e
+          if command -v gitleaks >/dev/null 2>&1; then
+            gitleaks detect --source . --config .gitleaks.toml --no-git --verbose
+          else
+            docker run --rm -v "$(pwd):/repo" zricethezav/gitleaks:v8.21.2 \
+              detect --source /repo --config /repo/.gitleaks.toml --no-git --verbose
+          fi
+        '''
+      }
+      post {
+        failure {
+          echo 'STAGE FAILED [1b. GitLeaks]: Terdeteksi secret atau kredensial bocor di repository.'
+        }
+      }
+    }
+    // -------------------------------------------------------------------------
     // Stage 2: Build (Install dependencies & compile frontend/backend)
     // -------------------------------------------------------------------------
     stage('2. Build') {
@@ -130,6 +151,49 @@ pipeline {
     }
 
     // -------------------------------------------------------------------------
+    // Stage 4b: IaC & Dockerfile Security Scan (Checkov)
+    // -------------------------------------------------------------------------
+    stage('4b. IaC Scan (Checkov)') {
+      steps {
+        sh '''
+          set -e
+          if command -v checkov >/dev/null 2>&1; then
+            checkov -f Dockerfile -f docker-compose.yml -d k8s/ --quiet --compact
+          else
+            docker run --rm -v "$(pwd):/src" bridgecrew/checkov:latest \
+              -f /src/Dockerfile -f /src/docker-compose.yml -d /src/k8s/ --quiet --compact
+          fi
+        '''
+      }
+      post {
+        failure {
+          echo 'STAGE FAILED [4b. Checkov]: Ditemukan pelanggaran konfigurasi keamanan IaC/Dockerfile.'
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Stage 4c: Policy as Code Check (OPA / Conftest)
+    // -------------------------------------------------------------------------
+    stage('4c. Policy Check (OPA)') {
+      steps {
+        sh '''
+          set -e
+          if command -v conftest >/dev/null 2>&1; then
+            conftest test Dockerfile -p policy/
+          else
+            docker run --rm -v "$(pwd):/project" openpolicyagent/conftest:latest \
+              test /project/Dockerfile -p /project/policy/
+          fi
+        '''
+      }
+      post {
+        failure {
+          echo 'STAGE FAILED [4c. OPA]: Dockerfile tidak memenuhi aturan di policy/dockerfile.rego.'
+        }
+      }
+    }
+    // -------------------------------------------------------------------------
     // Stage 5: Archive Build Artifact & Reports
     // -------------------------------------------------------------------------
     stage('5. Archive Artifact') {
@@ -176,6 +240,27 @@ pipeline {
       }
     }
 
+    // -------------------------------------------------------------------------
+    // Stage 6b: Container Image Vulnerability Scan (Trivy)
+    // -------------------------------------------------------------------------
+    stage('6b. Container Scan (Trivy)') {
+      steps {
+        sh '''
+          set -e
+          if command -v trivy >/dev/null 2>&1; then
+            trivy image --exit-code 1 --severity HIGH,CRITICAL --no-progress ${APP_NAME}:${IMAGE_TAG}
+          else
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              aquasec/trivy:0.57.1 image --exit-code 1 --severity HIGH,CRITICAL --no-progress ${APP_NAME}:${IMAGE_TAG}
+          fi
+        '''
+      }
+      post {
+        failure {
+          echo 'STAGE FAILED [6b. Trivy]: Ditemukan kerentanan HIGH/CRITICAL pada image Docker.'
+        }
+      }
+    }
     // -------------------------------------------------------------------------
     // Stage 7: Deploy Staging via Ansible
     // -------------------------------------------------------------------------
@@ -229,6 +314,27 @@ pipeline {
       }
     }
 
+    // -------------------------------------------------------------------------
+    // Stage 8b: Dynamic Application Security Testing (OWASP ZAP Baseline)
+    // -------------------------------------------------------------------------
+    stage('8b. DAST Scan (OWASP ZAP)') {
+      steps {
+        sh '''
+          set -e
+          mkdir -p ${ARTIFACT_DIR}
+          STAGING_BASE=$(echo "${STAGING_HEALTH}" | sed 's|/health$||')
+          docker run --rm --network host -v "$(pwd)/${ARTIFACT_DIR}:/zap/wrk/:rw" \
+            ghcr.io/zaproxy/zaproxy:stable zap-baseline.py \
+            -t "${STAGING_BASE}" -r zap-report.html -I
+        '''
+        archiveArtifacts artifacts: "${ARTIFACT_DIR}/zap-report.html", allowEmptyArchive: true
+      }
+      post {
+        failure {
+          echo 'STAGE FAILED [8b. OWASP ZAP]: Pemindaian DAST terhadap staging gagal.'
+        }
+      }
+    }
     // -------------------------------------------------------------------------
     // Stage 9: Manual Production Approval Gate
     // -------------------------------------------------------------------------
@@ -352,9 +458,12 @@ pipeline {
 }
 
 def sendNotification(String status, String message) {
-  sh """
-    curl -s -X POST -H 'Content-Type: application/json' \
-      -d '{"content": "[${status}] ${message}"}' \
-      "\${NOTIFY_WEBHOOK}" || echo "Notification skipped or webhook unreachable"
-  """
+  withEnv(["NOTIFY_STATUS=${status}", "NOTIFY_MSG=${message}"]) {
+    sh '''
+      PAYLOAD=$(python3 -c 'import json, os; print(json.dumps({"content": "[" + os.environ["NOTIFY_STATUS"] + "] " + os.environ["NOTIFY_MSG"]}))')
+      curl -s -X POST -H 'Content-Type: application/json' \
+        -d "$PAYLOAD" \
+        "${NOTIFY_WEBHOOK}" || echo "Notification skipped or webhook unreachable"
+    '''
+  }
 }
